@@ -10,6 +10,14 @@ import type {
   ServiceRecord,
 } from '../modules/businesses/businesses.repository';
 import type { PageRequest } from '../common/http/pagination';
+import type {
+  AppointmentFilters,
+  AppointmentRecord,
+  AppointmentRepository,
+  AppointmentScope,
+  AppointmentStatus,
+  NewAppointment,
+} from '../modules/appointments/appointments.repository';
 
 /** Instant, readable stand-in for bcrypt: hash("x") = "hashed:x". */
 export function createFakeHasher(): PasswordHasher & { hash: jest.Mock; verify: jest.Mock } {
@@ -71,5 +79,64 @@ export function createInMemoryBusinessRepository(
     }),
     findById: async (id) => businesses.find((b) => b.id === id) ?? null,
     listServices: async (businessId) => services.filter((s) => s.businessId === businessId).sort(byNameThenId),
+    findServiceById: async (id) => services.find((s) => s.id === id) ?? null,
+  };
+}
+
+/**
+ * In-memory AppointmentRepository. Mimics the database rules that matter to
+ * the service: the no-overlap constraint (per business, ignoring Cancelled,
+ * [start, end) ranges), role scoping, filters, paging, and the conditional
+ * status update.
+ */
+export function createInMemoryAppointmentRepository(
+  initial: AppointmentRecord[] = [],
+  ownerByBusinessId: Record<string, string> = {},
+): AppointmentRepository & { rows: AppointmentRecord[]; list: jest.Mock; updateStatus: jest.Mock } {
+  const rows = [...initial];
+
+  const inScope = (a: AppointmentRecord, scope: AppointmentScope) =>
+    'clientId' in scope ? a.clientId === scope.clientId : a.businessOwnerId === scope.ownerId;
+
+  return {
+    rows,
+    create: async (input: NewAppointment) => {
+      const clash = rows.some(
+        (a) =>
+          a.businessId === input.businessId &&
+          a.status !== 'Cancelled' &&
+          a.startTime < input.endTime &&
+          input.startTime < a.endTime,
+      );
+      if (clash) throw new ConflictError('This time slot is already booked');
+      const record: AppointmentRecord = {
+        id: randomUUID(),
+        ...input,
+        status: 'Pending',
+        serviceName: `Service ${input.serviceId}`,
+        price: 100,
+        businessName: `Business ${input.businessId}`,
+        businessOwnerId: ownerByBusinessId[input.businessId] ?? 'unknown-owner',
+        clientName: `Client ${input.clientId}`,
+      };
+      rows.push(record);
+      return record;
+    },
+    list: jest.fn(async (scope: AppointmentScope, filters: AppointmentFilters, { page, pageSize }: PageRequest) => {
+      const matches = rows
+        .filter((a) => inScope(a, scope))
+        .filter((a) => !filters.from || a.startTime >= filters.from)
+        .filter((a) => !filters.before || a.startTime < filters.before)
+        .filter((a) => !filters.status || a.status === filters.status)
+        .sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || a.id.localeCompare(b.id));
+      return { items: matches.slice((page - 1) * pageSize, page * pageSize), total: matches.length };
+    }),
+    findById: async (id: string) => rows.find((a) => a.id === id) ?? null,
+    updateStatus: jest.fn(async (id: string, from: AppointmentStatus, to: AppointmentStatus) => {
+      const row = rows.find((a) => a.id === id && a.status === from);
+      if (!row) return null;
+      row.status = to;
+      return row;
+    }),
   };
 }
