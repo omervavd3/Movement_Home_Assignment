@@ -42,25 +42,26 @@ Express 5 forwards rejected promises from async handlers to the error middleware
    └─ src/
       ├─ server.ts             # bootstrap: build container, listen, graceful shutdown
       ├─ app.ts                # createApp(container) → express app, no globals
-      ├─ container.ts          # composition root: PrismaClient → repos → services → controllers
+      ├─ container.ts          # composition root: PrismaClient → repos → services
       ├─ config/env.ts         # env vars validated with zod, fail fast
-      ├─ infra/db.ts           # createPrisma(env): PrismaClient with the pg adapter + pool config
+      ├─ infra/                # db.ts (PrismaClient + pool config), db-errors.ts
       ├─ common/
-      │  ├─ errors/            # AppError + NotFound, Forbidden, Conflict, Unauthorized, BadRequest
-      │  ├─ middleware/        # requestLogger, errorHandler, notFound, authenticate,
-      │  │                     # authorize(role), validate(schema), loginRateLimit
+      │  ├─ auth/              # roles, JWT token service
+      │  ├─ errors/            # AppError + NotFound, Forbidden, Conflict, Unauthorized, BadRequest, TooManyRequests
+      │  ├─ middleware/        # requestLogger, errorHandler, notFound,
+      │  │                     # auth (authenticate + authorize + currentUser), loginRateLimit
+      │  ├─ security/          # password hasher
       │  └─ logger.ts
       └─ modules/
-         ├─ auth/          auth.routes · auth.controller · auth.service · auth.schemas · auth.service.test
-         ├─ users/         users.repository
-         ├─ businesses/    routes · controller · service · repository · schemas · dto · service.test
-         └─ appointments/  routes · controller · service · repository · schemas · dto · service.test
+         ├─ auth/          auth.routes · auth.service · auth.schemas · tests
+         ├─ users/         users.repository · users.dto
+         ├─ businesses/    routes · service · repository · schemas · dto · tests
+         └─ appointments/  routes · service · repository · schemas · dto · tests
 ```
 
 Layer rules:
 
-- **routes**: wire middleware and controller methods only.
-- **controllers**: read the validated request, call a service, send the response. No logic.
+- **routes** (routes + controllers in one file): wire middleware, validate the request with zod, call a service, send the response. No business logic.
 - **services**: business rules. No Express, no Prisma imports; they receive repositories through factory functions (`createAppointmentService({ appointmentRepo, serviceRepo, clock })`).
 - **repositories**: the only code that touches Prisma.
 
