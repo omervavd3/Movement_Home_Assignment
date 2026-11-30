@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { loadEnv } from './config/env';
 import { buildContainer, disposeContainer } from './container';
 import { createApp } from './app';
+import { verifyDbConnection } from './infra/db';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -34,6 +35,16 @@ async function main(): Promise<void> {
     logger.fatal({ err }, 'Uncaught exception');
     process.exit(1);
   });
+
+  // Fail at boot, not on the first request, if the database is unreachable.
+  try {
+    await verifyDbConnection(container.db);
+    logger.info({ poolMax: env.DB_POOL_MAX }, 'Database connection verified');
+  } catch (err) {
+    logger.fatal({ err }, 'Cannot connect to the database');
+    await disposeContainer(container).catch(() => undefined);
+    process.exit(1);
+  }
 
   const app = createApp(container);
   const server = app.listen(env.PORT, () => {
