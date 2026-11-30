@@ -92,6 +92,9 @@ export function createErrorHandler({ logger }: { logger: Logger }): ErrorRequest
       log.debug({ err: { name: (err as Error)?.name, message: (err as Error)?.message } }, 'Request rejected');
     }
 
+    // RFC 6750: a 401 tells the client which authentication scheme to use.
+    if (body.status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
+
     res.status(body.status).type('application/problem+json').json(body);
   };
 }
