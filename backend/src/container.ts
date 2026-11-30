@@ -5,6 +5,8 @@ import { createBcryptHasher } from './common/security/password-hasher';
 import { createJwtTokenService, type TokenService } from './common/auth/token-service';
 import { createUserRepository } from './modules/users/users.repository';
 import { createAuthService, type AuthService } from './modules/auth/auth.service';
+import { createBusinessRepository } from './modules/businesses/businesses.repository';
+import { createBusinessService, type BusinessService } from './modules/businesses/businesses.service';
 
 /**
  * Everything the app needs, built in one place: infrastructure first, then
@@ -17,6 +19,7 @@ export interface Container {
   db: Db;
   tokens: TokenService;
   authService: AuthService;
+  businessService: BusinessService;
 }
 
 /**
@@ -32,10 +35,12 @@ export function buildContainer(env: Env): Container {
   const tokens = createJwtTokenService({ secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN });
 
   const userRepository = createUserRepository(db);
+  const businessRepository = createBusinessRepository(db);
 
   const authService = createAuthService({ users: userRepository, hasher, tokens });
+  const businessService = createBusinessService({ businesses: businessRepository });
 
-  return { env, logger, db, tokens, authService };
+  return { env, logger, db, tokens, authService, businessService };
 }
 
 /** Releases resources held by the container: closes the DB connection pool. */
