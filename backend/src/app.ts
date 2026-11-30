@@ -7,6 +7,7 @@ import { createAuthenticate } from './common/middleware/auth';
 import { createLoginRateLimit } from './common/middleware/login-rate-limit';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBusinessesRouter } from './modules/businesses/businesses.routes';
+import { createAppointmentsRouter } from './modules/appointments/appointments.routes';
 
 /**
  * Builds the Express app from an explicit set of dependencies. No globals and
@@ -23,7 +24,7 @@ import { createBusinessesRouter } from './modules/businesses/businesses.routes';
  *   7. error handler: last, catches everything above
  */
 export function createApp(container: Container): Express {
-  const { env, logger, tokens, authService, businessService } = container;
+  const { env, logger, tokens, authService, businessService, appointmentService } = container;
   const app = express();
 
   app.disable('x-powered-by');
@@ -52,6 +53,7 @@ export function createApp(container: Container): Express {
   app.use('/api', authenticate);
 
   app.use('/api/businesses', createBusinessesRouter({ businessService }));
+  app.use('/api/appointments', createAppointmentsRouter({ appointmentService }));
 
   app.use(notFound);
   app.use(createErrorHandler({ logger }));

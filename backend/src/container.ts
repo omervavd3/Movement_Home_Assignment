@@ -7,6 +7,8 @@ import { createUserRepository } from './modules/users/users.repository';
 import { createAuthService, type AuthService } from './modules/auth/auth.service';
 import { createBusinessRepository } from './modules/businesses/businesses.repository';
 import { createBusinessService, type BusinessService } from './modules/businesses/businesses.service';
+import { createAppointmentRepository } from './modules/appointments/appointments.repository';
+import { createAppointmentService, type AppointmentService } from './modules/appointments/appointments.service';
 
 /**
  * Everything the app needs, built in one place: infrastructure first, then
@@ -20,6 +22,7 @@ export interface Container {
   tokens: TokenService;
   authService: AuthService;
   businessService: BusinessService;
+  appointmentService: AppointmentService;
 }
 
 /**
@@ -36,11 +39,16 @@ export function buildContainer(env: Env): Container {
 
   const userRepository = createUserRepository(db);
   const businessRepository = createBusinessRepository(db);
+  const appointmentRepository = createAppointmentRepository(db);
 
   const authService = createAuthService({ users: userRepository, hasher, tokens });
   const businessService = createBusinessService({ businesses: businessRepository });
+  const appointmentService = createAppointmentService({
+    appointments: appointmentRepository,
+    businesses: businessRepository,
+  });
 
-  return { env, logger, db, tokens, authService, businessService };
+  return { env, logger, db, tokens, authService, businessService, appointmentService };
 }
 
 /** Releases resources held by the container: closes the DB connection pool. */
