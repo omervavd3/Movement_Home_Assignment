@@ -64,13 +64,21 @@ Done: 2026-11-30 · Notes:
 - Verified: all 7 constraint cases in a rolled-back transaction, typecheck, 29 tests, build, live start + `/health`, and fail-fast on a bad database.
 
 ## 4. Seed
-- [ ] 5 owners, 5 clients, 20 businesses, ~50 services, ~200 appointments (past/future, mixed statuses, no overlaps)
-- [ ] Deterministic (fixed faker seed)
-- [ ] Idempotent (skips when data already exists)
-- [ ] Shared documented password, hashed with async bcrypt
+- [x] 5 owners, 5 clients, 20 businesses, ~50 services, ~200 appointments (past/future, mixed statuses, no overlaps)
+- [x] Deterministic (fixed seed)
+- [x] Idempotent (skips when data already exists)
+- [x] Shared documented password, hashed with async bcrypt
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-11-30 · Notes:
+- No faker: a hand-written catalog (5 categories × 4 businesses, 3 service templates each) plus a small seeded PRNG (mulberry32). Deterministic, readable, and no extra runtime dependency.
+- Exact totals: 10 users, 20 businesses, 50 services, 200 appointments (80 past, 120 upcoming). Dates are relative to the day the seed runs, so "upcoming" data always exists for the summary endpoint.
+- No overlaps by construction: one appointment per business per day.
+- Seed code lives in `src/seed/` (not `prisma/`) so it compiles into `dist/` for Docker: `npm run db:seed` (dev, tsx) and `npm run db:seed:prod` (compiled). Also registered in `prisma.config.ts`, so `npm run db:reset` re-seeds.
+- One transaction (all or nothing) + `pg_advisory_xact_lock`, so two processes starting together can't double-seed. Verified by running two seeds at once: one seeded, one skipped.
+- `PasswordHasher` interface + bcryptjs implementation (cost 12, async only) added in `src/common/security/`; auth (part 5) reuses it.
+- Login for every seeded user: password `BookIt123!`; emails `owner1..5@bookit.test` and `client1..5@bookit.test`. Owner N owns 4 businesses, one per category.
+- Verified: 46 tests passing, concurrent seed test, data inspected in Postgres, compiled seed runs.
 
 ## 5. Auth
 - [ ] `POST /api/auth/register` (duplicate email → 409)
