@@ -81,16 +81,28 @@ Done: 2026-11-30 · Notes:
 - Verified: 46 tests passing, concurrent seed test, data inspected in Postgres, compiled seed runs.
 
 ## 5. Auth
-- [ ] `POST /api/auth/register` (duplicate email → 409)
-- [ ] `POST /api/auth/login` (bad credentials → 401), JWT with `sub` + `role`
-- [ ] `authenticate` (401) and `authorize(...roles)` (403) middleware
-- [ ] `validate(schema)` middleware for body, query, params
-- [ ] Login rate limit (→ 429)
-- [ ] Every route except auth and `/health` requires a JWT
-- [ ] `AuthService` unit tests
+- [x] `POST /api/auth/register` (duplicate email → 409)
+- [x] `POST /api/auth/login` (bad credentials → 401), JWT with `sub` + `role`
+- [x] `authenticate` (401) and `authorize(...roles)` (403) middleware
+- [x] Request validation with zod (in controllers, see notes)
+- [x] Login rate limit (→ 429)
+- [x] Every route except auth and `/health` requires a JWT
+- [x] `AuthService` unit tests
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-11-30 · Notes:
+- Validation: instead of a generic `validate(schema)` middleware, each controller calls `schema.parse(...)` on the request. The parsed value is fully typed (a middleware would hand the controller an untyped `req.body`), and in Express 5 `req.query` is read-only, so a middleware couldn't replace it with the parsed version anyway. A failed parse throws a ZodError, which the global error handler already turns into a 400 with field errors. zod objects also drop unknown fields, so clients can't set `id` or `passwordHash`.
+- Extra endpoint `GET /api/auth/me` (authenticated): returns the caller's profile. Handy for Postman and the future frontend.
+- JWT: HS256 with the algorithm pinned on verify (rejects `alg: none` and other algorithms), plus `iss`/`aud` claims. Claims: `sub` = user id, `role`. Callback API wrapped in promises (no sync JWT calls in the request path).
+- Stateless auth: no database lookup per request. Trade-off: a deleted user's token stays valid until it expires (1 h); `/me` does check the database and returns 401.
+- Login hardening: same 401 message for unknown email and wrong password, and a dummy bcrypt check for unknown emails so response time doesn't reveal which emails exist.
+- Emails trimmed and lower-cased; passwords 8 chars min, 72 bytes max (bcrypt's limit). A concurrent duplicate registration is caught by the unique index (Prisma P2002 → 409).
+- Rate limit counts only FAILED logins per IP (default 5 per minute, configurable via `LOGIN_RATE_LIMIT_MAX` / `LOGIN_RATE_LIMIT_WINDOW_MS`), returns 429 Problem Details with `Retry-After`. In-memory store; several instances would need a shared store (Redis).
+- Roles are defined in `src/common/auth/roles.ts` so services and middleware don't import the Prisma client.
+- Simplified after review: `authenticate`, `authorize` and `currentUser` share one file (`common/middleware/auth.ts`); route handlers live in the routes file (no separate controller file; the same pattern for every module); the token service rejects with a 401 directly; the error handler adds `WWW-Authenticate: Bearer` to every 401.
+- Shared test fakes in `src/test-utils/fakes.ts` (in-memory user repository, instant hasher, fake token service) for this and later service tests.
+- Unknown `/api/*` routes now return 401 to anonymous callers (authentication runs before routing), so the API doesn't reveal which routes exist.
+- Verified: 88 tests passing; live run with seeded users (login, /me, forged token, register, duplicate 409, rate limit 429 on the 6th failed attempt). Test user removed afterwards.
 
 ## 6. Businesses
 - [ ] `GET /api/businesses` paginated: `page` (default 1), `pageSize` (default 20, max 100)
