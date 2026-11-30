@@ -10,6 +10,10 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   JWT_EXPIRES_IN: z.string().regex(/^\d+[smhd]$/, 'must look like 15m, 1h or 7d').default('1h'),
+
+  // Failed login attempts allowed per IP within the window.
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,15 +1,22 @@
 import type { Env } from './config/env';
 import { createLogger, type Logger } from './common/logger';
 import { createDb, type Db } from './infra/db';
+import { createBcryptHasher } from './common/security/password-hasher';
+import { createJwtTokenService, type TokenService } from './common/auth/token-service';
+import { createUserRepository } from './modules/users/users.repository';
+import { createAuthService, type AuthService } from './modules/auth/auth.service';
 
 /**
- * Everything the app needs, built in one place. Later parts add repositories,
- * services and controllers here, each receiving its dependencies explicitly.
+ * Everything the app needs, built in one place: infrastructure first, then
+ * repositories, then services. Each piece receives its dependencies
+ * explicitly, so any service can be built in a test with fakes instead.
  */
 export interface Container {
   env: Env;
   logger: Logger;
   db: Db;
+  tokens: TokenService;
+  authService: AuthService;
 }
 
 /**
@@ -20,7 +27,15 @@ export interface Container {
 export function buildContainer(env: Env): Container {
   const logger = createLogger(env);
   const db = createDb({ env, logger });
-  return { env, logger, db };
+
+  const hasher = createBcryptHasher();
+  const tokens = createJwtTokenService({ secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN });
+
+  const userRepository = createUserRepository(db);
+
+  const authService = createAuthService({ users: userRepository, hasher, tokens });
+
+  return { env, logger, db, tokens, authService };
 }
 
 /** Releases resources held by the container: closes the DB connection pool. */
