@@ -13,7 +13,7 @@ Tick items as they are done. After each part, add the completion date and note a
 - [x] `server.ts`: startup log, `unhandledRejection` / `uncaughtException` handlers, graceful shutdown on SIGTERM/SIGINT with a 10 s timeout
 - [x] `GET /health`
 - [x] Jest with `ts-jest` (`src/**/*.test.ts`; one `npm test` runs all): 8 tests passing
-- [ ] **User:** `git init` + first commit
+- [x] **User:** `git init` + first commit
 
 Done: 2026-11-30 · Notes:
 - `jest.config.js` instead of `jest.config.ts` (a `.ts` config would need `ts-node` as an extra dependency).
@@ -24,14 +24,21 @@ Done: 2026-11-30 · Notes:
 - `npm audit`: moderate `glob` advisory inside Jest 30's own dependencies, dev only; the suggested fix would downgrade Jest, so left as is.
 
 ## 2. Middlewares (required)
-- [ ] `requestLogger`: `X-Correlation-Id` reused or generated, set on response; logs method, path, status, duration
-- [ ] `errorHandler`: `AppError` → its status; zod → 400; anything else → generic 500 Problem Details, full error logged server-side
-- [ ] `notFound` → 404
-- [ ] `AppError` classes: BadRequest, Unauthorized, Forbidden, NotFound, Conflict
-- [ ] Tests: sync throw, async throw, correlation header, no stack trace in the body
+- [x] `requestLogger`: `X-Correlation-Id` reused or generated, set on response; logs method, path, status, duration
+- [x] `errorHandler`: `AppError` → its status; zod → 400; anything else → generic 500 Problem Details, full error logged server-side
+- [x] `notFound` → 404
+- [x] `AppError` classes: BadRequest, Unauthorized, Forbidden, NotFound, Conflict
+- [x] Tests: sync throw, async throw, correlation header, no stack trace in the body
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-11-30 · Notes:
+- Also from the logging review: a per-request child logger (`req.log`), so every log line written during a request carries its correlation ID.
+- An incoming `X-Correlation-Id` is reused only if it is 1–128 plain characters (`A-Z a-z 0-9 . _ -`); anything else is replaced, so callers can't inject junk into the logs.
+- Completion log level follows the status: info for 2xx/3xx, warn for 4xx, error for 5xx; clients that disconnect early are logged as aborted.
+- Error handler also covers malformed JSON (400) and oversized bodies (413) from the body parser, and thrown non-Error values (500).
+- Errors are RFC 9457 Problem Details (`application/problem+json`) and include `correlationId`, so a user can report it and it can be found in the logs.
+- Test helpers live in `src/test-utils/` and are excluded from the build.
+- Verified: typecheck clean, 29 tests passing, built server returns the correlation header and a 404 Problem Details, with one log line per request.
 
 ## 3. Database
 - [ ] `schema.prisma`: User, Business, Service, Appointment; enums Role, AppointmentStatus
