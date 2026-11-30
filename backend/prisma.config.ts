@@ -8,6 +8,9 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // Used by `prisma migrate reset` and `prisma db seed`. dotenv (above) has
+    // already loaded .env into this process, and the seed inherits it.
+    seed: 'tsx src/seed/run.ts',
   },
   datasource: {
     url: process.env['DATABASE_URL'],
