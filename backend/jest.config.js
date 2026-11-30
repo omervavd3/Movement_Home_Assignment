@@ -9,6 +9,11 @@ module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/src'],
   testMatch: ['**/*.test.ts'],
+  // The generated Prisma client imports its TypeScript files as `./x.js`
+  // (the NodeNext convention); let Jest resolve those to the `.ts` sources.
+  moduleNameMapper: {
+    '^(\\.{1,2}/.*)\\.js$': '$1',
+  },
   clearMocks: true,
   restoreMocks: true,
 };

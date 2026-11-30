@@ -1,0 +1,109 @@
+// BookIt data model.
+//
+// Conventions:
+// - Prisma models are PascalCase / camelCase; tables and columns are snake_case
+//   via @@map / @map, so raw SQL (the business summary) reads naturally.
+// - All timestamps are `timestamptz` and stored in UTC.
+// - Money is DECIMAL(10,2), never float.
+//
+// Some rules can't be expressed in this file and live in the migration SQL:
+// - appointments_no_overlap: EXCLUDE constraint, no overlapping non-cancelled
+//   appointments for the same business (needs the btree_gist extension)
+// - CHECK constraints on durations, prices and time ranges
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  Client
+  BusinessOwner
+
+  @@map("user_role")
+}
+
+enum AppointmentStatus {
+  Pending
+  Confirmed
+  Cancelled
+
+  @@map("appointment_status")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  /// Stored lower-cased by the auth service, so uniqueness is case-insensitive.
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  businesses   Business[]
+  appointments Appointment[]
+
+  @@map("users")
+}
+
+model Business {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  category  String
+  ownerId   String   @map("owner_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  services     Service[]
+  appointments Appointment[]
+
+  @@index([category])
+  @@index([ownerId])
+  @@map("businesses")
+}
+
+model Service {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  name            String
+  durationMinutes Int      @map("duration_minutes")
+  price           Decimal  @db.Decimal(10, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  /// Target of the appointments' composite foreign key (service_id, business_id).
+  @@unique([id, businessId])
+  @@index([businessId])
+  @@map("services")
+}
+
+model Appointment {
+  id         String            @id @default(uuid()) @db.Uuid
+  serviceId  String            @map("service_id") @db.Uuid
+  /// Copied from the service so the overlap constraint can work per business.
+  /// The composite FK below guarantees it always matches the service's business.
+  businessId String            @map("business_id") @db.Uuid
+  clientId   String            @map("client_id") @db.Uuid
+  startTime  DateTime          @map("start_time") @db.Timestamptz(3)
+  /// startTime + service duration, set when booking.
+  endTime    DateTime          @map("end_time") @db.Timestamptz(3)
+  status     AppointmentStatus @default(Pending)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  service  Service  @relation(fields: [serviceId, businessId], references: [id, businessId], onDelete: Restrict)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  client   User     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@index([clientId, startTime])
+  @@index([businessId, startTime])
+  @@index([serviceId, startTime])
+  @@map("appointments")
+}
