@@ -105,17 +105,27 @@ Done: 2026-11-30 · Notes:
 - Verified: 88 tests passing; live run with seeded users (login, /me, forged token, register, duplicate 409, rate limit 429 on the 6th failed attempt). Test user removed afterwards.
 
 ## 6. Businesses
-- [ ] `GET /api/businesses` paginated: `page` (default 1), `pageSize` (default 20, max 100)
-- [ ] Optional `category` filter (exact, case-insensitive)
-- [ ] Optional `search` on name (case-insensitive contains)
-- [ ] `total` = count of all matching businesses (`findMany` + `count` in one `$transaction`)
-- [ ] Response `{ items, page, pageSize, total, totalPages }`
-- [ ] `GET /api/businesses/:id/services` (404 if no such business)
-- [ ] DTOs
-- [ ] `BusinessService` unit tests
+- [x] `GET /api/businesses` paginated: `page` (default 1), `pageSize` (default 20, max 100)
+- [x] Optional `category` filter (exact, case-insensitive)
+- [x] Optional `search` on name (case-insensitive contains)
+- [x] `total` = count of all matching businesses (`findMany` + `count` in one `$transaction`)
+- [x] Response `{ items, page, pageSize, total, totalPages }`
+- [x] `GET /api/businesses/:id/services` (404 if no such business)
+- [x] DTOs
+- [x] `BusinessService` unit tests
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-11-30 · Notes:
+- Pagination is shared (`common/http/pagination.ts`): query schema, `Page<T>` response type, `toPage`, `offsetOf`. The appointments list can reuse it.
+- Stable order: name, then id, so rows never repeat or go missing between pages.
+- Empty or whitespace-only `category`/`search` count as "not provided"; search text is trimmed.
+- Bug found in the live test and fixed: Prisma's `contains` does not escape LIKE wildcards, so `search=%` matched every business. `escapeLike` now escapes `%`, `_` and `\` (unit tested, and re-checked live).
+- `:id` must be a UUID → 400 otherwise. Without this check a malformed id would reach Postgres and come back as a 500.
+- `price` is returned as a number (converted from DECIMAL in the repository, so services never see Prisma's Decimal type).
+- The service has its own input type (`PageRequest & BusinessFilters`), so it doesn't depend on zod's inferred types.
+- Owner ids are not included in the business DTO.
+- Tests: service (paging maths, totals, filters, 404), filter builder (`buildBusinessWhere`, `escapeLike`), and routes (defaults, query parsing, 400s, 404). 119 tests passing.
+- Verified live against the seed data; totals match direct SQL counts (20 all, 4 barbers, 2 for "fit").
 
 ## 7. Appointments
 - [ ] `POST /api/appointments` (Client only): service exists (404), past start → 400, overlap → 409, status `Pending`
