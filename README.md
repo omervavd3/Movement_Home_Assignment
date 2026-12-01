@@ -47,7 +47,7 @@ Seed data: 10 users, 20 businesses in 5 categories (Barber, Physiotherapy, Tutor
 
    ```bash
    cd backend
-   cp .env.example .env    # then set JWT_SECRET (32+ characters)
+   cp .env.example .env    # ready to use as is (includes a local-only JWT_SECRET)
    npm install             # also generates the Prisma client
    npm run db:deploy       # apply migrations
    npm run db:seed         # seed (skipped if data exists)
