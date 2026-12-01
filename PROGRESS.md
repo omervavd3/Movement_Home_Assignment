@@ -182,11 +182,18 @@ Done: 2026-12-01 · Notes:
 - Restart and `down` + `up`: "No pending migrations", "Seed skipped"; data kept in the volume. Stack removed afterwards with `down -v`.
 
 ## 10. Postman
-- [ ] Collection with `{{baseUrl}}`, login stores the token automatically
-- [ ] One request per endpoint, plus 401 and 403 examples
+- [x] Collection with `{{baseUrl}}`, login stores the token automatically
+- [x] One request per endpoint, plus 401 and 403 examples
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-12-01 · Notes:
+- `postman/BookIt.postman_collection.json` (v2.1): 6 folders, 30 requests: Health, Auth, Businesses, Appointments, Business summary, Error examples (401 ×3, 403 ×2, 409 ×2, 400 ×3, 404, 429).
+- Runnable top to bottom: login requests store `clientToken` / `ownerToken`; ids are captured from responses (`businessId` from the search, `serviceId` from the services list, `appointmentId` from the booking), so nothing is copy-pasted. Bookings use a random future slot (pre-request script) and registration a timestamped email, so the collection can be re-run without conflicts.
+- Every request has assertions; collection-level tests check `X-Correlation-Id` on every response and the Problem Details shape on every error.
+- Each request has a short description of its rules (paging, filters, booking and status rules).
+- The 409 overlap example books a slot first, collides with it, then cancels it again.
+- The 429 example needs 6 sends within a minute; in a single run it returns 401 (the test accepts either), so a full run never locks out logins.
+- Verified with Newman (Postman's CLI runner) against a live server, twice in a row: 30/30 requests, 88/88 assertions passed. Data created by the runs removed afterwards.
 
 ## 11. README
 - [ ] Run with compose, and with the assignment's `docker run` + npm
