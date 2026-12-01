@@ -1,4 +1,4 @@
-import { NotFoundError } from '../../common/errors/app-error';
+import { ForbiddenError, NotFoundError } from '../../common/errors/app-error';
 import { createInMemoryBusinessRepository } from '../../test-utils/fakes';
 import type { BusinessRecord, ServiceRecord } from './businesses.repository';
 import { createBusinessService } from './businesses.service';
@@ -117,5 +117,53 @@ describe('BusinessService', () => {
 
       await expect(service.listServices('missing')).rejects.toThrow(NotFoundError);
     });
+  });
+});
+
+describe('BusinessService.getSummary', () => {
+  const NOW = new Date('2026-12-01T12:00:00Z');
+  const owner = { id: 'o1', role: 'BusinessOwner' as const };
+  const summaryRows = [
+    { serviceId: 's2', serviceName: 'Beard Trim', price: 50, upcomingAppointments: 0, expectedRevenue: 0 },
+    { serviceId: 's1', serviceName: 'Haircut', price: 80, upcomingAppointments: 3, expectedRevenue: 240 },
+  ];
+
+  function setupSummary() {
+    const repo = createInMemoryBusinessRepository(businesses, services, { b1: summaryRows });
+    return { service: createBusinessService({ businesses: repo, now: () => NOW }), repo };
+  }
+
+  it("returns the owner's per-service summary, including services with no bookings", async () => {
+    const { service } = setupSummary();
+
+    await expect(service.getSummary(owner, 'b1')).resolves.toEqual({
+      businessId: 'b1',
+      businessName: 'Sharp Cuts',
+      services: summaryRows,
+    });
+  });
+
+  it('asks the repository for appointments after "now"', async () => {
+    const { service, repo } = setupSummary();
+
+    await service.getSummary(owner, 'b1');
+
+    expect(repo.getServiceSummary).toHaveBeenCalledWith('b1', NOW);
+  });
+
+  it.each([
+    ['another owner', { id: 'o2', role: 'BusinessOwner' as const }],
+    ['a client', { id: 'c1', role: 'Client' as const }],
+  ])('returns 403 for %s, without running the summary query', async (_label, user) => {
+    const { service, repo } = setupSummary();
+
+    await expect(service.getSummary(user, 'b1')).rejects.toThrow(ForbiddenError);
+    expect(repo.getServiceSummary).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for an unknown business', async () => {
+    const { service } = setupSummary();
+
+    await expect(service.getSummary(owner, 'missing')).rejects.toThrow(NotFoundError);
   });
 });

@@ -18,6 +18,17 @@ export interface ServiceRecord {
   price: number;
 }
 
+/** One row of the owner's summary: a service and its upcoming bookings. */
+export interface ServiceSummaryRecord {
+  serviceId: string;
+  serviceName: string;
+  price: number;
+  /** Future, non-cancelled appointments. */
+  upcomingAppointments: number;
+  /** upcomingAppointments × price */
+  expectedRevenue: number;
+}
+
 export interface BusinessFilters {
   category?: string;
   search?: string;
@@ -29,6 +40,8 @@ export interface BusinessRepository {
   findById(id: string): Promise<BusinessRecord | null>;
   listServices(businessId: string): Promise<ServiceRecord[]>;
   findServiceById(id: string): Promise<ServiceRecord | null>;
+  /** Per service of the business: upcoming appointments after `now` and their expected revenue. */
+  getServiceSummary(businessId: string, now: Date): Promise<ServiceSummaryRecord[]>;
 }
 
 /**
@@ -95,6 +108,43 @@ export function createBusinessRepository(db: Db): BusinessRepository {
     async findServiceById(id) {
       const service = await db.service.findUnique({ where: { id }, select: serviceFields });
       return service && { ...service, price: service.price.toNumber() };
+    },
+
+    /**
+     * The whole summary is computed by Postgres in ONE query (GROUP BY), not by
+     * loading appointments into JavaScript.
+     * - LEFT JOIN keeps services that have no upcoming appointments (count 0).
+     * - The upcoming / not-cancelled conditions sit in the JOIN, not in WHERE;
+     *   in WHERE they would drop those zero rows again.
+     * - Revenue = count × price, in NUMERIC (exact decimal maths, no float errors).
+     * - The tagged template sends every ${value} as a bind parameter, never as
+     *   SQL text, so there is no injection risk.
+     */
+    async getServiceSummary(businessId, now) {
+      const rows = await db.$queryRaw<
+        { serviceId: string; serviceName: string; price: Prisma.Decimal; upcomingAppointments: number; expectedRevenue: Prisma.Decimal }[]
+      >`
+        SELECT s.id                          AS "serviceId",
+               s.name                        AS "serviceName",
+               s.price                       AS "price",
+               COUNT(a.id)::int              AS "upcomingAppointments",
+               (COUNT(a.id) * s.price)::numeric(12, 2) AS "expectedRevenue"
+        FROM services s
+        LEFT JOIN appointments a
+               ON a.service_id = s.id
+              AND a.start_time > ${now}
+              AND a.status <> 'Cancelled'
+        WHERE s.business_id = ${businessId}::uuid
+        GROUP BY s.id, s.name, s.price
+        ORDER BY s.name, s.id
+      `;
+      return rows.map((r) => ({
+        serviceId: r.serviceId,
+        serviceName: r.serviceName,
+        price: Number(r.price),
+        upcomingAppointments: r.upcomingAppointments,
+        expectedRevenue: Number(r.expectedRevenue),
+      }));
     },
   };
 }

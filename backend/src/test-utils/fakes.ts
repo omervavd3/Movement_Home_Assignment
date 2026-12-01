@@ -8,6 +8,7 @@ import type {
   BusinessRecord,
   BusinessRepository,
   ServiceRecord,
+  ServiceSummaryRecord,
 } from '../modules/businesses/businesses.repository';
 import type { PageRequest } from '../common/http/pagination';
 import type {
@@ -61,11 +62,14 @@ export function createInMemoryUserRepository(initial: UserRecord[] = []): UserRe
  * In-memory BusinessRepository with the same rules as the Prisma one:
  * category = exact case-insensitive match, search = case-insensitive
  * substring of the name, ordered by name then id, offset pagination.
+ * The summary is SQL in the real repository, so here it just returns the
+ * prepared rows for a business (the SQL itself is verified against Postgres).
  */
 export function createInMemoryBusinessRepository(
   businesses: BusinessRecord[] = [],
   services: ServiceRecord[] = [],
-): BusinessRepository & { list: jest.Mock } {
+  summaries: Record<string, ServiceSummaryRecord[]> = {},
+): BusinessRepository & { list: jest.Mock; getServiceSummary: jest.Mock } {
   const byNameThenId = (a: { name: string; id: string }, b: { name: string; id: string }) =>
     a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
@@ -80,6 +84,7 @@ export function createInMemoryBusinessRepository(
     findById: async (id) => businesses.find((b) => b.id === id) ?? null,
     listServices: async (businessId) => services.filter((s) => s.businessId === businessId).sort(byNameThenId),
     findServiceById: async (id) => services.find((s) => s.id === id) ?? null,
+    getServiceSummary: jest.fn(async (businessId: string, _now: Date) => summaries[businessId] ?? []),
   };
 }
 

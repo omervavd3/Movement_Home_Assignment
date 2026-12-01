@@ -1,4 +1,4 @@
-import type { BusinessRecord, ServiceRecord } from './businesses.repository';
+import type { BusinessRecord, ServiceRecord, ServiceSummaryRecord } from './businesses.repository';
 
 /** What clients see of a business. */
 export interface BusinessDto {
@@ -21,4 +21,11 @@ export function toBusinessDto(b: BusinessRecord): BusinessDto {
 
 export function toServiceDto(s: ServiceRecord): ServiceDto {
   return { id: s.id, name: s.name, durationMinutes: s.durationMinutes, price: s.price };
+}
+
+/** GET /api/businesses/:id/summary: what the owner sees. */
+export interface BusinessSummaryDto {
+  businessId: string;
+  businessName: string;
+  services: ServiceSummaryRecord[];
 }

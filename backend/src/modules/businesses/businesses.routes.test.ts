@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { buildTestApp } from '../../test-utils/test-app';
-import { createInMemoryBusinessRepository } from '../../test-utils/fakes';
+import { createFakeTokenService, createInMemoryBusinessRepository } from '../../test-utils/fakes';
+import { createAuthenticate } from '../../common/middleware/auth';
 import { createBusinessService } from './businesses.service';
 import { createBusinessesRouter } from './businesses.routes';
 
@@ -91,5 +92,55 @@ describe('GET /api/businesses/:id/services', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.errors).toEqual([{ path: 'id', message: 'must be a valid UUID' }]);
+  });
+});
+
+describe('GET /api/businesses/:id/summary', () => {
+  function setupWithAuth() {
+    const repo = createInMemoryBusinessRepository(
+      [{ id: B1, name: 'Sharp Cuts', category: 'Barber', ownerId: 'o1' }],
+      [],
+      { [B1]: [{ serviceId: 's1', serviceName: 'Haircut', price: 80, upcomingAppointments: 2, expectedRevenue: 160 }] },
+    );
+    const { app } = buildTestApp((a) => {
+      a.use(
+        '/api/businesses',
+        createAuthenticate({ tokens: createFakeTokenService() }),
+        createBusinessesRouter({ businessService: createBusinessService({ businesses: repo }) }),
+      );
+    });
+    return app;
+  }
+
+  it('returns the summary to the owner', async () => {
+    const res = await request(setupWithAuth()).get(`/api/businesses/${B1}/summary`).set('Authorization', 'Bearer token:o1:BusinessOwner');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      businessId: B1,
+      businessName: 'Sharp Cuts',
+      services: [{ serviceId: 's1', serviceName: 'Haircut', price: 80, upcomingAppointments: 2, expectedRevenue: 160 }],
+    });
+  });
+
+  it.each([
+    ['another owner', 'Bearer token:o2:BusinessOwner'],
+    ['a client', 'Bearer token:c1:Client'],
+  ])('returns 403 to %s', async (_label, auth) => {
+    const res = await request(setupWithAuth()).get(`/api/businesses/${B1}/summary`).set('Authorization', auth);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 401 without a token', async () => {
+    expect((await request(setupWithAuth()).get(`/api/businesses/${B1}/summary`)).status).toBe(401);
+  });
+
+  it('returns 404 for an unknown business and 400 for a bad id', async () => {
+    const app = setupWithAuth();
+    const owner = 'Bearer token:o1:BusinessOwner';
+
+    expect((await request(app).get(`/api/businesses/${B2}/summary`).set('Authorization', owner)).status).toBe(404);
+    expect((await request(app).get('/api/businesses/abc/summary').set('Authorization', owner)).status).toBe(400);
   });
 });
