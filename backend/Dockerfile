@@ -34,7 +34,7 @@ USER node
 EXPOSE 3000
 
 # Liveness: the image has no curl, so use Node's built-in fetch.
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # On every start: apply pending migrations, seed if the database is empty,
