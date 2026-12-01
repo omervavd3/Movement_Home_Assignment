@@ -196,15 +196,17 @@ Done: 2026-12-01 · Notes:
 - Verified with Newman (Postman's CLI runner) against a live server, twice in a row: 30/30 requests, 88/88 assertions passed. Data created by the runs removed afterwards.
 
 ## 11. README
-- [ ] Run with compose, and with the assignment's `docker run` + npm
-- [ ] Seeded login credentials
-- [ ] Endpoint list and design decisions
-- [ ] Connection-pool answer (2–3 sentences)
+- [x] Run with compose, and with the assignment's `docker run` + npm
+- [x] Seeded login credentials
+- [x] Endpoint list and design decisions
+- [x] Connection-pool answer (2–3 sentences)
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-12-01 · Notes:
+- Root `README.md`, written for the reviewers: quick start (compose), seeded logins, local run with the assignment's `docker run` (with the port-5432 note), tests and Postman/Newman, API table with status codes and rules, design (structure, pool answer, middleware, data integrity, queries, auth, async, Docker), bonus items, known limitations.
+- Verified: every file link resolves; the documented commands run as written (`db:deploy`, `db:seed`, `npm test -- appointments`, `npm test -- -t "overlapping"`).
 
 ## Final verification
-- [ ] `npm test` passes
-- [ ] `docker compose up --build` starts cleanly; a restart doesn't duplicate seed data
-- [ ] Manual checks: 401, 403, 409, 400, 429, pagination `total`, summary numbers, correlation header, generic 500
+- [x] `npm test` passes: 18 files, 183 tests
+- [x] `docker compose up --build` starts cleanly; a restart doesn't duplicate seed data (part 9: fresh up → healthy in ~10 s; restart and down/up → "No pending migrations", "Seed skipped")
+- [x] Manual checks: 401, 403, 409, 400, 429, pagination `total`, summary numbers, correlation header, generic 500 (live end-to-end run after part 7, including a real 500 with Postgres stopped; 429 in part 5; summary vs independent SQL in part 8; full Postman collection via Newman in part 10: 88/88 assertions)
