@@ -133,7 +133,7 @@ Done: 2026-11-30 · Notes:
 - [x] Service and business names in one query (no N+1), mapped to `AppointmentDto`
 - [x] `PATCH /api/appointments/:id/status`: owner confirms or cancels, client cancels own (403 otherwise)
 - [x] `AppointmentService` unit tests
-- [ ] Commit
+- [x] Commit
 
 Done: 2026-11-30 · Notes:
 - Overlap → 409 comes from the database's EXCLUDE constraint. Probed the real error first: Prisma 7 reports it as `P2039` with the Postgres code `23P01` and the constraint name in `meta.driverAdapterError.cause`; `isExclusionViolation` matches exactly that. Verified live: two bookings for the same slot fired at the same moment → one 201, one 409.
@@ -153,7 +153,7 @@ Done: 2026-11-30 · Notes:
 - [x] `GET /api/businesses/:id/summary`: 404 if missing, 403 if not the owner
 - [x] One SQL `GROUP BY` query: upcoming count + expected revenue per service (services with 0 included)
 - [x] Unit tests
-- [ ] Commit
+- [x] Commit
 
 Done: 2026-11-30 · Notes:
 - Response: `{ businessId, businessName, services: [{ serviceId, serviceName, price, upcomingAppointments, expectedRevenue }] }`.
@@ -167,7 +167,7 @@ Done: 2026-11-30 · Notes:
 - [x] `backend/Dockerfile` (multi-stage; migrate deploy → seed → server)
 - [x] `docker-compose.yml`: `postgres:16` with healthcheck and volume; api waits for a healthy db
 - [x] `.env.example`
-- [ ] Commit
+- [x] Commit
 
 Done: 2026-12-01 · Notes:
 - `prisma` and `dotenv` moved from devDependencies to dependencies: the container runs `prisma migrate deploy` on startup, and production images install only `dependencies`. Prisma stays pinned to 7.10.1.
@@ -184,7 +184,7 @@ Done: 2026-12-01 · Notes:
 ## 10. Postman
 - [x] Collection with `{{baseUrl}}`, login stores the token automatically
 - [x] One request per endpoint, plus 401 and 403 examples
-- [ ] Commit
+- [x] Commit
 
 Done: 2026-12-01 · Notes:
 - `postman/BookIt.postman_collection.json` (v2.1): 6 folders, 30 requests: Health, Auth, Businesses, Appointments, Business summary, Error examples (401 ×3, 403 ×2, 409 ×2, 400 ×3, 404, 429).
@@ -200,7 +200,7 @@ Done: 2026-12-01 · Notes:
 - [x] Seeded login credentials
 - [x] Endpoint list and design decisions
 - [x] Connection-pool answer (2–3 sentences)
-- [ ] Commit
+- [x] Commit
 
 Done: 2026-12-01 · Notes:
 - Root `README.md`, written for the reviewers: quick start (compose), seeded logins, local run with the assignment's `docker run` (with the port-5432 note), tests and Postman/Newman, API table with status codes and rules, design (structure, pool answer, middleware, data integrity, queries, auth, async, Docker), bonus items, known limitations.
