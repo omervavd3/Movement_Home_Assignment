@@ -3,10 +3,7 @@ import type { Env } from '../config/env';
 
 export type { Logger };
 
-/**
- * Paths that must never reach the logs. Applies to every log line, including
- * child loggers and serialized request objects.
- */
+/** Never written to the logs, including in child loggers. */
 const REDACT_PATHS = [
   'password',
   'passwordHash',
@@ -19,9 +16,8 @@ const REDACT_PATHS = [
 ];
 
 /**
- * Creates the application logger. Called once from the composition root and
- * passed to whatever needs it, rather than imported as a module-level singleton.
- * Development gets human-readable output; everything else gets JSON lines.
+ * Created once in the composition root and passed in (not a module singleton).
+ * Readable output in development, JSON lines elsewhere.
  */
 export function createLogger(env: Pick<Env, 'NODE_ENV' | 'LOG_LEVEL'>): Logger {
   return pino({

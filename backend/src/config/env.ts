@@ -18,11 +18,7 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-/**
- * Validates configuration once at startup so the process fails fast with a
- * readable message instead of crashing later on a missing variable.
- * Takes the source as a parameter so it can be tested without touching process.env.
- */
+/** Validated once at startup, so bad config fails fast with a readable message. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source);
   if (!result.success) {

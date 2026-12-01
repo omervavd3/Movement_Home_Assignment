@@ -10,19 +10,14 @@ const optionalText = (max: number) =>
     .optional()
     .transform((value) => value || undefined);
 
-/**
- * GET /api/businesses?page=1&pageSize=20&category=Barber&search=cut
- * All optional. category and search combine with AND.
- */
+/** GET /api/businesses?page=1&pageSize=20&category=Barber&search=cut (all optional) */
 export const listBusinessesQuerySchema = z.object({
   ...paginationQuery,
-  /** Exact category match, case-insensitive. */
   category: optionalText(50),
-  /** Free text, matched anywhere in the business name, case-insensitive. */
   search: optionalText(100),
 });
 
-/** A business id in the URL must be a UUID; anything else is a 400, not a database error. */
+/** Must be a UUID: anything else is a 400 here, instead of a database error (500). */
 export const businessIdParamsSchema = z.object({
   id: z.uuid('must be a valid UUID'),
 });

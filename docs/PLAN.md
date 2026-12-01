@@ -32,8 +32,9 @@ Express 5 forwards rejected promises from async handlers to the error middleware
 ├─ .env.example
 ├─ .gitignore
 ├─ README.md
-├─ PLAN.md                     # this plan
-├─ PROGRESS.md                 # checklist of parts, ticked off as they are done
+├─ docs/
+│  ├─ PLAN.md                  # this plan
+│  └─ PROGRESS.md              # checklist of parts, ticked off as they are done
 ├─ postman/BookIt.postman_collection.json
 └─ backend/
    ├─ Dockerfile

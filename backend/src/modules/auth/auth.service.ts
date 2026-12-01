@@ -9,8 +9,7 @@ import type { LoginInput, RegisterInput } from './auth.schemas';
 export interface LoginResult {
   accessToken: string;
   tokenType: 'Bearer';
-  /** Seconds until the access token expires. */
-  expiresIn: number;
+  expiresIn: number; // seconds
   user: UserDto;
 }
 
@@ -20,7 +19,7 @@ export interface AuthService {
   getProfile(userId: string): Promise<UserDto>;
 }
 
-/** Same message for "no such email" and "wrong password", so it can't reveal which emails exist. */
+/** One message for unknown email and wrong password, so it can't reveal which emails exist. */
 const INVALID_CREDENTIALS = 'Invalid email or password';
 
 export function createAuthService(deps: {
@@ -30,9 +29,8 @@ export function createAuthService(deps: {
 }): AuthService {
   const { users, hasher, tokens } = deps;
 
-  // A real bcrypt hash to compare against when the email doesn't exist, so
-  // "unknown email" takes as long as "wrong password" (no timing leak).
-  // Created on first use and reused.
+  // Compared against when the email doesn't exist, so an unknown email takes
+  // as long as a wrong password (no timing leak). Created once, on first use.
   let dummyHash: Promise<string> | undefined;
   const getDummyHash = () => (dummyHash ??= hasher.hash(randomUUID()));
 

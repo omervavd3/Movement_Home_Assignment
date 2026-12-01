@@ -1,7 +1,7 @@
 import { STATUS_CODES } from 'node:http';
-import type { ErrorRequestHandler, Request } from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { AppError } from '../errors/app-error';
+import { AppError, NotFoundError } from '../errors/app-error';
 import type { Logger } from '../logger';
 
 /** RFC 9457 Problem Details body. */
@@ -46,6 +46,11 @@ function problem(req: Request, status: number, detail: string, errors?: unknown)
   };
 }
 
+/** Registered after all routes: anything that reaches it matched no route. */
+export const notFound: RequestHandler = (req, _res, next) => {
+  next(new NotFoundError(`Route ${req.method} ${req.path} not found`));
+};
+
 /** Converts any thrown value into a client-safe Problem Details response. */
 function toProblem(err: unknown, req: Request): ProblemDetails {
   if (err instanceof AppError) {
@@ -66,18 +71,14 @@ function toProblem(err: unknown, req: Request): ProblemDetails {
 }
 
 /**
- * Global error handler. Register it LAST, after all routes.
- *
- * Express 5 forwards both synchronous throws and rejected promises from async
- * handlers here, so no per-route try/catch or wrapper is needed.
- *
- * The client only ever receives Problem Details JSON; 5xx responses use a fixed
- * generic message. The full error, with stack trace, is logged server-side
- * with the request's correlation ID.
+ * Global error handler, registered last. Express 5 forwards both sync throws and
+ * rejected promises from async handlers here, so routes need no try/catch.
+ * Clients get Problem Details only (5xx: a fixed generic message); the full
+ * error and stack are logged with the correlation ID.
  */
 export function createErrorHandler({ logger }: { logger: Logger }): ErrorRequestHandler {
   return (err, req, res, next) => {
-    // If streaming already started we can't send a new response; let Express close it.
+    // Too late to send a new response once streaming has started; let Express close it.
     if (res.headersSent) {
       next(err);
       return;

@@ -3,21 +3,16 @@ import type { Logger } from '../common/logger';
 import type { PasswordHasher } from '../common/security/password-hasher';
 import { buildSeedData, SEED_PASSWORD } from './seed-data';
 
-/** Arbitrary constant for the Postgres advisory lock that serializes concurrent seed runs. */
-const SEED_LOCK_ID = 4_242_001;
+const SEED_LOCK_ID = 4_242_001; // any constant; identifies the seed's advisory lock
 
 export type SeedResult =
   | { seeded: false; reason: 'database-not-empty' }
   | { seeded: true; users: number; businesses: number; services: number; appointments: number };
 
 /**
- * Inserts the sample data, but only into an empty database, so it is safe to
- * run on every startup.
- *
- * - Everything is inserted in ONE transaction: a failure leaves no partial data.
- * - A transaction-scoped advisory lock makes concurrent runs (e.g. two
- *   containers starting at once) wait for each other; the second one then
- *   sees the data and skips.
+ * Seeds an empty database only, so it is safe on every startup. One transaction
+ * (no partial data); an advisory lock makes concurrent runs (two containers
+ * starting at once) wait, and the second one then sees the data and skips.
  */
 export async function seedDatabase(deps: {
   db: Db;

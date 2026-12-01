@@ -4,15 +4,12 @@ import type { Logger } from '../logger';
 
 export const CORRELATION_HEADER = 'X-Correlation-Id';
 
-/** Accept a caller's ID only if it is short and plain, so it can't inject junk into logs. */
+/** A caller's ID is reused only if short and plain, so it can't inject junk into the logs. */
 const VALID_CORRELATION_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
 /**
- * Must be registered first. For every request it:
- * - reuses a valid incoming X-Correlation-Id or generates a UUID,
- * - returns it in the X-Correlation-Id response header,
- * - attaches a child logger (`req.log`) so every later log line carries the ID,
- * - logs method, path, status code and duration when the response ends.
+ * Registered first. Sets the correlation ID (request, response header and a
+ * child logger `req.log`), then logs method, path, status and duration once.
  */
 export function createRequestLogger({ logger }: { logger: Logger }): RequestHandler {
   return (req, res, next) => {
@@ -48,8 +45,7 @@ export function createRequestLogger({ logger }: { logger: Logger }): RequestHand
       }
     };
 
-    // 'finish' fires when the response is fully sent; 'close' also covers
-    // clients that disconnect early. The flag makes sure we log once.
+    // 'close' also covers clients that disconnect early; the flag logs once.
     res.on('finish', logCompletion);
     res.on('close', logCompletion);
 

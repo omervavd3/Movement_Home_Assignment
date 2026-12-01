@@ -1,15 +1,13 @@
 /**
- * Errors the application throws on purpose. Their message is safe to show
- * to the client; the error handler maps each one to its HTTP status.
- * Anything that is NOT an AppError is treated as unexpected and becomes a
- * generic 500.
+ * Expected errors: their message is safe to show to the client, and the error
+ * handler uses their status. Anything else becomes a generic 500.
  */
 export class AppError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    /** Extra client-safe information, e.g. field-level validation errors. */
-    readonly details?: unknown,
+    readonly details?: unknown, // extra client-safe info
+
     options?: { cause?: unknown },
   ) {
     super(message, options);

@@ -4,7 +4,7 @@ import { APPOINTMENT_STATUSES } from './appointments.repository';
 
 const MS_PER_DAY = 86_400_000;
 
-/** A full ISO 8601 timestamp WITH a timezone ("Z" or "+02:00"), so there is never any doubt which moment is meant. */
+/** Must include a timezone ("Z" or "+02:00"), so the moment is never ambiguous. */
 const isoDateTime = z.iso.datetime({ offset: true, error: 'must be an ISO 8601 date-time with a timezone, e.g. 2026-12-01T10:00:00Z' });
 const isoDate = z.iso.date();
 
@@ -16,8 +16,7 @@ export const createAppointmentSchema = z.object({
 
 /**
  * GET /api/appointments?from=&to=&status=&page=&pageSize=
- * from/to accept a date (2026-12-01) or a date-time. Both ends are inclusive:
- * a date-only `to` includes that whole day (UTC).
+ * from/to: a date or a date-time, both inclusive (a date-only `to` covers that whole UTC day).
  */
 export const listAppointmentsQuerySchema = z
   .object({
@@ -40,7 +39,7 @@ export const listAppointmentsQuerySchema = z
     return { page: q.page, pageSize: q.pageSize, status: q.status, from, before };
   });
 
-/** PATCH /api/appointments/:id/status: an appointment can only move forward to these. */
+/** PATCH /api/appointments/:id/status (nothing moves back to Pending). */
 export const updateStatusSchema = z.object({
   status: z.enum(['Confirmed', 'Cancelled']),
 });

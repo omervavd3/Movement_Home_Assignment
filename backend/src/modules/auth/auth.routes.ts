@@ -4,12 +4,9 @@ import type { AuthService } from './auth.service';
 import { loginSchema, registerSchema } from './auth.schemas';
 
 /**
- * Routes + controllers for /api/auth. Each handler only does HTTP work:
- * validate the request with zod (a ZodError becomes a 400 in the error
- * handler), call the service, send the result. No business logic here.
- *
- * Mounted BEFORE the global authenticate middleware, so register and login
- * are public. /me opts in to authentication explicitly.
+ * /api/auth, mounted before the global authenticate, so register and login are
+ * public; /me adds authenticate itself. Like every routes file, handlers only
+ * validate with zod (a ZodError becomes a 400), call the service and respond.
  */
 export function createAuthRouter(deps: {
   authService: AuthService;

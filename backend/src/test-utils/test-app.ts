@@ -1,8 +1,7 @@
 import express, { type Express } from 'express';
 import { createCaptureLogger } from './capture-logger';
 import { createRequestLogger } from '../common/middleware/request-logger';
-import { createErrorHandler } from '../common/middleware/error-handler';
-import { notFound } from '../common/middleware/not-found';
+import { createErrorHandler, notFound } from '../common/middleware/error-handler';
 
 /**
  * Test-only: an app with the real middleware chain, in the same order as

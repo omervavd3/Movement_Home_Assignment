@@ -5,12 +5,7 @@ import type { TokenService } from '../auth/token-service';
 
 const BEARER = /^Bearer\s+(\S+)$/i;
 
-/**
- * Requires a valid `Authorization: Bearer <token>` header → otherwise 401.
- * On success the caller's identity is available as `req.user`.
- *
- * Stateless: the token is verified with the secret, no database lookup.
- */
+/** Requires `Authorization: Bearer <token>` (else 401) and sets `req.user`. No database lookup. */
 export function createAuthenticate({ tokens }: { tokens: TokenService }): RequestHandler {
   return async (req, _res, next) => {
     const token = BEARER.exec(req.get('Authorization') ?? '')?.[1];
@@ -22,12 +17,8 @@ export function createAuthenticate({ tokens }: { tokens: TokenService }): Reques
 }
 
 /**
- * Role check, placed after authenticate:
- *   router.post('/', authorize('Client'), handler)
- * Authenticated but wrong role → 403.
- *
- * Ownership rules ("only the owner of THIS business") need data, so they live
- * in the services, not here.
+ * Role check after authenticate: wrong role → 403. Ownership rules ("owner of
+ * THIS business") need data, so they live in the services instead.
  */
 export function authorize(...allowed: Role[]): RequestHandler {
   return (req, _res, next) => {
@@ -39,10 +30,7 @@ export function authorize(...allowed: Role[]): RequestHandler {
   };
 }
 
-/**
- * Returns the authenticated caller. For use in handlers behind authenticate;
- * throws 401 if the route was wired without it.
- */
+/** The authenticated caller, typed; 401 if the route was wired without authenticate. */
 export function currentUser(req: Request): AuthUser {
   if (!req.user) throw new UnauthorizedError();
   return req.user;

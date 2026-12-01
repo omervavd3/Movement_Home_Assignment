@@ -1,15 +1,6 @@
-// BookIt data model.
-//
-// Conventions:
-// - Prisma models are PascalCase / camelCase; tables and columns are snake_case
-//   via @@map / @map, so raw SQL (the business summary) reads naturally.
-// - All timestamps are `timestamptz` and stored in UTC.
-// - Money is DECIMAL(10,2), never float.
-//
-// Some rules can't be expressed in this file and live in the migration SQL:
-// - appointments_no_overlap: EXCLUDE constraint, no overlapping non-cancelled
-//   appointments for the same business (needs the btree_gist extension)
-// - CHECK constraints on durations, prices and time ranges
+// BookIt data model. Tables and columns are snake_case (@@map / @map), times
+// are timestamptz (UTC), money is DECIMAL(10,2). The no-overlap EXCLUDE and the
+// CHECK constraints can't be expressed here: see the init migration.
 
 generator client {
   provider     = "prisma-client"

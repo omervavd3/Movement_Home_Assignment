@@ -4,14 +4,13 @@ import { ROLES, type AuthUser, type Role } from './roles';
 
 export interface IssuedToken {
   accessToken: string;
-  /** Lifetime in seconds, returned to the client alongside the token. */
-  expiresIn: number;
+  expiresIn: number; // seconds
 }
 
-/** Issues and verifies access tokens. Services depend on this interface, not on jsonwebtoken. */
+/** Services depend on this interface, not on jsonwebtoken. */
 export interface TokenService {
   issue(user: AuthUser): Promise<IssuedToken>;
-  /** Resolves to the token's user, or rejects with a 401 (UnauthorizedError). */
+  /** Rejects with a 401 for any invalid, expired or forged token. */
   verify(token: string): Promise<AuthUser>;
 }
 
@@ -32,9 +31,8 @@ function isRole(value: unknown): value is Role {
 }
 
 /**
- * JWT (HS256) implementation. Claims: `sub` = user id, `role`, plus standard
- * `iat`, `exp`, `iss`, `aud`. Uses jsonwebtoken's callback API, wrapped in
- * promises, so nothing synchronous runs in the request path.
+ * HS256 JWTs with `sub` (user id) and `role` claims. jsonwebtoken's callback
+ * API is wrapped in promises, so nothing synchronous runs in the request path.
  */
 export function createJwtTokenService(config: { secret: string; expiresIn: string }): TokenService {
   const expiresInSeconds = durationToSeconds(config.expiresIn);

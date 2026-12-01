@@ -10,11 +10,6 @@ import { createBusinessService, type BusinessService } from './modules/businesse
 import { createAppointmentRepository } from './modules/appointments/appointments.repository';
 import { createAppointmentService, type AppointmentService } from './modules/appointments/appointments.service';
 
-/**
- * Everything the app needs, built in one place: infrastructure first, then
- * repositories, then services. Each piece receives its dependencies
- * explicitly, so any service can be built in a test with fakes instead.
- */
 export interface Container {
   env: Env;
   logger: Logger;
@@ -26,9 +21,9 @@ export interface Container {
 }
 
 /**
- * Composition root: the only place that creates long-lived objects.
- * Creating the DB client here (and nowhere else) guarantees one connection
- * pool per process, shared by every request through injected repositories.
+ * Composition root: the only place that creates long-lived objects, each
+ * receiving its dependencies explicitly (so tests can pass fakes instead).
+ * Creating the DB client only here means one connection pool per process.
  */
 export function buildContainer(env: Env): Container {
   const logger = createLogger(env);
@@ -51,7 +46,7 @@ export function buildContainer(env: Env): Container {
   return { env, logger, db, tokens, authService, businessService, appointmentService };
 }
 
-/** Releases resources held by the container: closes the DB connection pool. */
+/** Closes the DB connection pool. */
 export async function disposeContainer(container: Container): Promise<void> {
   await container.db.$disconnect();
 }

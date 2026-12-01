@@ -18,8 +18,7 @@ export interface AppointmentRecord {
   price: number;
   businessId: string;
   businessName: string;
-  /** Used for ownership checks; not sent to clients. */
-  businessOwnerId: string;
+  businessOwnerId: string; // for ownership checks; not sent to clients
   clientId: string;
   clientName: string;
 }
@@ -28,10 +27,8 @@ export interface AppointmentRecord {
 export type AppointmentScope = { clientId: string } | { ownerId: string };
 
 export interface AppointmentFilters {
-  /** startTime >= from */
-  from?: Date;
-  /** startTime < before */
-  before?: Date;
+  from?: Date; // startTime >= from
+  before?: Date; // startTime < before
   status?: AppointmentStatus;
 }
 
@@ -48,20 +45,16 @@ export interface AppointmentRepository {
   create(appointment: NewAppointment): Promise<AppointmentRecord>;
   list(scope: AppointmentScope, filters: AppointmentFilters, page: PageRequest): Promise<{ items: AppointmentRecord[]; total: number }>;
   findById(id: string): Promise<AppointmentRecord | null>;
-  /**
-   * Sets the status only if it is still `from` (optimistic concurrency).
-   * Returns null if someone changed it in the meantime.
-   */
+  /** Applies only if the status is still `from` (optimistic concurrency); null otherwise. */
   updateStatus(id: string, from: AppointmentStatus, to: AppointmentStatus): Promise<AppointmentRecord | null>;
 }
 
-/** Name of the EXCLUDE constraint in the init migration. */
-const NO_OVERLAP_CONSTRAINT = 'appointments_no_overlap';
+const NO_OVERLAP_CONSTRAINT = 'appointments_no_overlap'; // EXCLUDE constraint in the init migration
 
 /**
- * One select that pulls the appointment plus its service, business and client
- * names. Prisma loads these relations in the same database round trip, so
- * listing N appointments costs a fixed number of queries, not 1 + N (no N+1).
+ * The appointment plus its service, business and client names. Prisma loads
+ * each relation with one batched query, so a page costs a fixed number of
+ * queries whatever its size (no N+1).
  */
 const appointmentSelect = {
   id: true,
@@ -115,15 +108,14 @@ export function createAppointmentRepository(db: Db): AppointmentRepository {
   return {
     async create(appointment) {
       try {
-        // Insert, then read it back with its names. (A create with a nested
-        // relation select runs inside an implicit transaction where Prisma loads
-        // the relations concurrently on one connection, which pg deprecates.)
+        // Insert, then read back with names: a create with a nested select loads
+        // relations inside a transaction, which pg warns about (deprecated).
         const { id } = await db.appointment.create({ data: appointment, select: { id: true } });
         const created = await findById(id);
         if (!created) throw new Error(`Appointment ${id} not found right after insert`);
         return created;
       } catch (err) {
-        // The database enforces "no overlap", even for two requests at the same moment.
+        // Postgres enforces "no overlap", even for two requests at the same moment.
         if (isExclusionViolation(err, NO_OVERLAP_CONSTRAINT)) {
           throw new ConflictError('This time slot is already booked');
         }
@@ -133,8 +125,6 @@ export function createAppointmentRepository(db: Db): AppointmentRepository {
 
     async list(scope, filters, page) {
       const where = buildAppointmentWhere(scope, filters);
-      // Page and count run in parallel on the pool (see the businesses
-      // repository for why this isn't wrapped in a transaction).
       const [rows, total] = await Promise.all([
         db.appointment.findMany({
           where,

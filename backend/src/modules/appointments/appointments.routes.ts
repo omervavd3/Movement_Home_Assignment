@@ -8,11 +8,7 @@ import {
   updateStatusSchema,
 } from './appointments.schemas';
 
-/**
- * Routes + controllers for /api/appointments. Mounted after authenticate, so
- * every route needs a valid token. Which appointments a caller may see or
- * change is decided in the service, from the token's user id and role.
- */
+/** /api/appointments (behind authenticate). What a caller may see or change is decided in the service. */
 export function createAppointmentsRouter(deps: { appointmentService: AppointmentService }): Router {
   const { appointmentService } = deps;
   const router = Router();

@@ -3,15 +3,9 @@ import type { RequestHandler } from 'express';
 import { TooManyRequestsError } from '../errors/app-error';
 
 /**
- * Brute-force protection for POST /api/auth/login.
- *
- * - Counts only FAILED attempts (status >= 400) per client IP, so a user who
- *   logs in successfully never gets locked out.
- * - When exceeded: 429 as Problem Details (through the global error handler)
- *   plus standard `RateLimit` and `Retry-After` headers.
- *
- * Counters live in memory, which is correct for a single instance. With
- * several API instances, a shared store (e.g. Redis) would be plugged in here.
+ * Login brute-force protection: counts only FAILED attempts per IP, so a
+ * successful login never locks anyone out. In-memory counters suit a single
+ * instance; several instances would need a shared store (e.g. Redis).
  */
 export function createLoginRateLimit(config: { max: number; windowMs: number }): RequestHandler {
   return rateLimit({

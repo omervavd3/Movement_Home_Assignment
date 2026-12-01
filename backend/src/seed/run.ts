@@ -1,10 +1,6 @@
 /**
- * Seed entry point, run as its own short-lived process before the server starts:
- *   dev:    npm run db:seed            (tsx, reads .env)
- *   docker: node dist/seed/run.js      (compiled, env from the container)
- *
- * It creates its own DB client (and pool) and closes it when done; it does not
- * share the server's pool because it is a separate process.
+ * Seed entry point (`npm run db:seed`, or `node dist/seed/run.js` in Docker).
+ * A separate short-lived process, so it opens and closes its own small pool.
  */
 import { loadEnv } from '../config/env';
 import { createLogger } from '../common/logger';

@@ -25,8 +25,8 @@ async function main(): Promise<void> {
   const container = buildContainer(env);
   const { logger } = container;
 
-  // Safety nets: these should never fire. If they do, log and exit, because
-  // the process may be in an unknown state; the orchestrator restarts it.
+  // Safety nets that should never fire: the process may be in an unknown state,
+  // so log and exit (Docker / the orchestrator restarts it).
   process.on('unhandledRejection', (reason) => {
     logger.fatal({ err: reason }, 'Unhandled promise rejection');
     process.exit(1);
