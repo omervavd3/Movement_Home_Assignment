@@ -20,7 +20,7 @@ Done: 2026-11-30 · Notes:
 - `backend/.env.example` created now, because `npm run dev` needs it; the root `.env.example` for compose comes in part 9.
 - TypeScript pinned to 5.x: ts-jest doesn't support the new native TypeScript 7 compiler.
 - Moved from the logging review: redaction, process-level handlers and startup/shutdown logs are done here.
-- Verified: typecheck, tests, build, the built server answers `/health`, and bad config exits with code 1. Graceful shutdown on a real SIGTERM gets verified in Docker (part 9); Git Bash on Windows can't send real signals to `node.exe`.
+- Verified: typecheck, tests, build, the built server answers `/health`, and bad config exits with code 1. Graceful shutdown on a real SIGTERM was verified in Docker in part 9 (exit code 0); Git Bash on Windows can't send real signals to `node.exe`.
 - `npm audit`: moderate `glob` advisory inside Jest 30's own dependencies, dev only; the suggested fix would downgrade Jest, so left as is.
 
 ## 2. Middlewares (required)
@@ -164,12 +164,22 @@ Done: 2026-11-30 · Notes:
 - Verified against Postgres: Prisma's query log shows 1 statement; numbers match an independent calculation without GROUP BY (correlated subqueries); booking adds 1 × price and cancelling removes it; a service with 0 upcoming bookings is listed with 0. Test booking removed afterwards.
 
 ## 9. Docker
-- [ ] `backend/Dockerfile` (multi-stage; migrate deploy → seed → server)
-- [ ] `docker-compose.yml`: `postgres:16` with healthcheck and volume; api waits for a healthy db
-- [ ] `.env.example`
+- [x] `backend/Dockerfile` (multi-stage; migrate deploy → seed → server)
+- [x] `docker-compose.yml`: `postgres:16` with healthcheck and volume; api waits for a healthy db
+- [x] `.env.example`
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-12-01 · Notes:
+- `prisma` and `dotenv` moved from devDependencies to dependencies: the container runs `prisma migrate deploy` on startup, and production images install only `dependencies`. Prisma stays pinned to 7.10.1.
+- Base image `node:20-alpine`, not Debian slim: Prisma 7 still uses a native schema engine for migrations, which needs OpenSSL. Alpine ships it in the base image; Debian slim would need `apt-get install`, and package downloads are blocked on this network (port 80 refused). Image size 479 MB.
+- Three stages: `build` (all deps, `prisma generate`, `tsc`), `prod-deps` (`npm ci --omit=dev`), `runtime` (compiled `dist/` + production `node_modules`, runs as the non-root `node` user).
+- Start command: `prisma migrate deploy && node dist/seed/run.js && exec node dist/server.js`. `exec` makes Node the main process, so SIGTERM reaches it; compose adds `init: true` for signal forwarding and zombie reaping.
+- Healthcheck uses Node's built-in `fetch` against `/health` (the image has no curl).
+- Compose: `db` (postgres:16, credentials inline for local use, `pg_isready` healthcheck, named volume `db-data`, port not published: the API reaches it over the compose network, which also avoids clashing with a local Postgres on 5432) and `api` (`depends_on: service_healthy`, port `${API_PORT:-3000}`, `JWT_SECRET` from a root `.env` with a local-only default so `docker compose up` works out of the box).
+- Root `.env.example` documents the two optional overrides (`API_PORT`, `JWT_SECRET`); `backend/.dockerignore` keeps `node_modules`, `dist`, the generated client and `.env` out of the image.
+- Verified: fresh `up` → db healthy → migration applied → seeded (10/20/50/200) → listening → container healthy in ~10 s. API through port 3000: login, 401, businesses total 20 / barbers 4, booking 201 + overlap 409 (constraint present), summary 200 owner / 403 client.
+- Graceful shutdown verified (the open item from part 1): `docker compose stop api` → "Shutting down" → "Shutdown complete", stopped in 1 s, exit code 0.
+- Restart and `down` + `up`: "No pending migrations", "Seed skipped"; data kept in the volume. Stack removed afterwards with `down -v`.
 
 ## 10. Postman
 - [ ] Collection with `{{baseUrl}}`, login stores the token automatically
