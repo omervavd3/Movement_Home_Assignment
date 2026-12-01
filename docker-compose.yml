@@ -1,0 +1,46 @@
+# BookIt: Postgres + API.
+#   docker compose up --build
+# The API is on http://localhost:3000 (change with API_PORT in a .env file next to this one).
+
+name: bookit
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      # Local development credentials (not secrets).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: bookit
+      POSTGRES_DB: bookit
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d bookit']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    # No published port: the API reaches Postgres over the compose network.
+    # To inspect it from the host, add e.g.  ports: ['5434:5432']
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy # wait until Postgres accepts connections
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://postgres:bookit@db:5432/bookit
+      DB_POOL_MAX: 10
+      # Override in a .env file next to this one for anything beyond local use.
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-jwt-secret-change-me-0123456789}
+      JWT_EXPIRES_IN: 1h
+    ports:
+      - '${API_PORT:-3000}:3000'
+    init: true # tiny init process as PID 1: forwards signals, reaps zombies
+    restart: unless-stopped
+
+volumes:
+  db-data:
