@@ -150,12 +150,18 @@ Done: 2026-11-30 · Notes:
 - Verified live and against SQL: client1 sees 42 (own only), owner1 sees 44 (own businesses only), Pending + next-30-days filter 11 = 11. Test bookings removed afterwards (back to 200 appointments).
 
 ## 8. Business summary
-- [ ] `GET /api/businesses/:id/summary`: 404 if missing, 403 if not the owner
-- [ ] One SQL `GROUP BY` query: upcoming count + expected revenue per service (services with 0 included)
-- [ ] Unit tests
+- [x] `GET /api/businesses/:id/summary`: 404 if missing, 403 if not the owner
+- [x] One SQL `GROUP BY` query: upcoming count + expected revenue per service (services with 0 included)
+- [x] Unit tests
 - [ ] Commit
 
-Done: — · Notes: —
+Done: 2026-11-30 · Notes:
+- Response: `{ businessId, businessName, services: [{ serviceId, serviceName, price, upcomingAppointments, expectedRevenue }] }`.
+- One `$queryRaw` with `LEFT JOIN` + `GROUP BY` (Prisma's `groupBy` can't multiply by a joined table's price). The upcoming/not-cancelled conditions sit in the JOIN, so services with no bookings still appear with 0. Revenue is computed in NUMERIC (exact decimals). Values are bind parameters (no injection).
+- "Upcoming" uses the app's clock (`now` injected into the service, passed to the query), the same clock the booking rule uses.
+- Ownership check happens before the query: 404 for an unknown business, 403 for clients and other owners; the summary query never runs for them. No `authorize` on the route: "owner of THIS business" needs the database, so the service decides.
+- Tests: service (owner gets rows, 403 for client / other owner without running the query, 404, `now` passed through) and routes (200, 403 ×2, 401, 404, 400). 183 tests passing.
+- Verified against Postgres: Prisma's query log shows 1 statement; numbers match an independent calculation without GROUP BY (correlated subqueries); booking adds 1 × price and cancelling removes it; a service with 0 upcoming bookings is listed with 0. Test booking removed afterwards.
 
 ## 9. Docker
 - [ ] `backend/Dockerfile` (multi-stage; migrate deploy → seed → server)
